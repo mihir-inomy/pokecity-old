@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pokemon City — UI Demo</title>
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
+  <style>
+    /* ───────── fonts ───────── */
+    @font-face { font-family: 'dogica'; src: url('assets/font/dogica.ttf'); }
+    @font-face { font-family: 'dogicabold'; src: url('assets/font/dogicabold.ttf'); }
+
+    /* ───────── reset & base ───────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'dogica', monospace;
+      background: #1a1c2c;
+      color: #f4f4f4;
+      text-shadow: 1px 1px 0 rgba(0,0,0,.35);
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* ───────── shared helpers ───────── */
+    .layer { position: absolute; inset: 0; }
+    .layer img { width: 100%; height: 100%; display: block; }
+    .layer--fg { display: flex; align-items: center; justify-content: center; }
+    .pixel { image-rendering: pixelated; }
+
+    /* ───────── screens ───────── */
+    .screen { display: none; min-height: 100vh; }
+    .screen.active { display: block; }
+
+    /* ============================== */
+    /*       LOGIN / REGISTER         */
+    /* ============================== */
+    .auth-screen {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #2b2d42 0%, #1a1c2c 50%, #0d1117 100%);
+    }
+    .auth-screen h1 {
+      font-family: 'dogicabold', monospace;
+      font-size: 28px; margin-bottom: 8px; color: #ffcd75;
+      letter-spacing: 2px;
+    }
+    .auth-screen .subtitle {
+      font-family: 'VT323', monospace; font-size: 20px;
+      color: #c0cbdc; margin-bottom: 36px;
+    }
+    .auth-form { display: flex; flex-direction: column; gap: 18px; width: 320px; }
+    .auth-input-wrap {
+      position: relative; height: 52px;
+    }
+    .auth-input-wrap img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      image-rendering: pixelated; z-index: 0;
+    }
+    .auth-input-wrap input {
+      position: relative; z-index: 1;
+      width: 100%; height: 100%; padding: 0 16px;
+      background: transparent; border: none; outline: none;
+      font-family: 'dogica', monospace; font-size: 11px;
+      color: #f4f4f4; letter-spacing: .5px;
+    }
+    .auth-input-wrap input::placeholder { color: #8b8b8b; }
+
+    .auth-btn {
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      cursor: pointer; padding: 14px 0;
+      background: none; border: none; position: relative;
+    }
+    .auth-btn .arrow { width: 18px; height: 18px; image-rendering: pixelated; transition: transform .2s; }
+    .auth-btn .arrow.left { transform: scaleX(-1); }
+    .auth-btn:hover .arrow.left { transform: scaleX(-1) translateX(-6px); }
+    .auth-btn:hover .arrow.right { transform: translateX(6px); }
+    .auth-btn span {
+      font-family: 'dogicabold', monospace; font-size: 13px;
+      color: #ffcd75; text-shadow: 1px 1px 0 rgba(0,0,0,.5);
+    }
+    .auth-toggle {
+      margin-top: 12px; font-family: 'VT323', monospace; font-size: 18px;
+      color: #8b9bb4; text-align: center;
+    }
+    .auth-toggle a { color: #ffcd75; cursor: pointer; text-decoration: underline; }
+
+    /* ============================== */
+    /*          GAME  SCREEN          */
+    /* ============================== */
+    .game-screen {
+      position: relative; min-height: 100vh;
+      background: linear-gradient(160deg, #3e8948 0%, #265c42 40%, #193c3e 100%);
+      overflow: hidden;
+    }
+    /* faux isometric grid */
+    .game-world {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    /* ───── HUD top bar ───── */
+    .hud-top {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 998;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      padding: 12px 16px; pointer-events: none;
+    }
+    .hud-top > * { pointer-events: all; }
+
+    /* user info */
+    .user-info { position: relative; width: 220px; height: 72px; flex-shrink: 0; }
+    .user-info .layer img { image-rendering: pixelated; }
+    .user-info .layer--fg {
+      flex-direction: column; gap: 2px;
+      padding: 6px 10px 6px 14px;
+    }
+    .user-info__name {
+      font-family: 'dogicabold', monospace; font-size: 10px; color: #ffcd75;
+      width: 100%; text-align: center;
+    }
+    .user-info__level {
+      font-family: 'VT323', monospace; font-size: 16px; color: #c0cbdc;
+      width: 100%; text-align: center;
+    }
+
+    /* city name */
+    .city-name { position: relative; width: 260px; height: 52px; flex-shrink: 0; }
+    .city-name .layer img { image-rendering: pixelated; }
+    .city-name .layer--fg { font-family: 'dogicabold', monospace; font-size: 11px; color: #f4f4f4; }
+
+    /* value boxes */
+    .value-boxes { display: flex; gap: 10px; flex-shrink: 0; }
+    .value-box { position: relative; width: 160px; height: 52px; }
+    .value-box .layer img { image-rendering: pixelated; }
+    .value-box .layer--fg {
+      gap: 8px; padding: 0 12px;
+    }
+    .value-box__icon { font-size: 16px; }
+    .value-box__val {
+      font-family: 'dogicabold', monospace; font-size: 10px; color: #ffcd75;
+    }
+
+    /* ───── toolbar ───── */
+    .toolbar-wrap {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      z-index: 998; pointer-events: all;
+    }
+    .toolbar { position: relative; width: 620px; height: 80px; }
+    .toolbar .layer img { image-rendering: pixelated; }
+    .toolbar .layer--fg { gap: 18px; padding-bottom: 6px; }
+    .toolbar-btn {
+      background: none; border: none; cursor: pointer;
+      font-family: 'dogica', monospace; font-size: 9px; color: #f4f4f4;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      transition: transform .15s;
+    }
+    .toolbar-btn:hover { transform: translateY(-3px); }
+    .toolbar-btn img { width: 28px; height: 28px; image-rendering: pixelated; }
+    .toolbar-btn span { text-shadow: 1px 1px 0 rgba(0,0,0,.6); }
+
+    /* ───── actions (move / demolish) floating ───── */
+    .actions {
+      position: fixed; right: 18px; bottom: 100px; z-index: 998;
+      display: flex; flex-direction: column; gap: 10px;
+      pointer-events: all;
+    }
+    .action-btn {
+      width: 52px; height: 52px; position: relative; cursor: pointer;
+      background: rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.12);
+      border-radius: 8px; display: flex; align-items: center; justify-content: center;
+      transition: background .15s;
+    }
+    .action-btn:hover { background: rgba(0,0,0,.55); }
+    .action-btn img { width: 30px; height: 30px; image-rendering: pixelated; }
+    .action-btn.active { border-color: #ffcd75; background: rgba(255,205,117,.15); }
+
+    /* ───── text balloons (world overlay) ───── */
+    .world-balloons {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 997;
+    }
+    .text-balloon {
+      position: absolute; width: 170px; height: 80px;
+    }
+    .text-balloon .layer img { image-rendering: pixelated; }
+    .text-balloon .layer--fg {
+      flex-direction: column; gap: 2px;
+      font-family: 'VT323', monospace; font-size: 15px;
+      padding-bottom: 10px;
+    }
+    .text-balloon .layer--fg .label { color: #c0cbdc; font-size: 13px; }
+    .text-balloon .layer--fg .amount { color: #ffcd75; font-family: 'dogicabold', monospace; font-size: 10px; }
+
+    /* ───── progress bars ───── */
+    .progress-bars-demo {
+      position: fixed; left: 18px; bottom: 100px; z-index: 998;
+      display: flex; flex-direction: column; gap: 14px;
+      pointer-events: all;
+    }
+    .progress-label {
+      font-family: 'VT323', monospace; font-size: 16px; color: #c0cbdc;
+      margin-bottom: 2px;
+    }
+    .progress-bar {
+      position: relative; width: 200px; height: 22px;
+    }
+    .progress-bar__frame {
+      position: absolute; inset: 0; display: flex;
+    }
+    .progress-bar__frame-left { height: 100%; image-rendering: pixelated; }
+    .progress-bar__frame-center { flex: 1; height: 100%; image-rendering: pixelated; }
+    .progress-bar__frame-right { height: 100%; image-rendering: pixelated; }
+    .progress-bar__fill-wrap {
+      position: absolute; top: 0; left: 4px; bottom: 0; right: 4px;
+      display: flex; align-items: center;
+    }
+    .progress-bar__fill {
+      height: 60%; display: flex; overflow: hidden;
+      transition: width .6s ease-in-out;
+    }
+    .progress-bar__fill-body { flex: 1; image-rendering: pixelated; height: 100%; }
+    .progress-bar__fill-end { height: 100%; image-rendering: pixelated; }
+
+    /* ============================== */
+    /*            MODALS              */
+    /* ============================== */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; z-index: 999;
+      background: rgba(0,0,0,.55); align-items: center; justify-content: center;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      position: relative; width: 560px;
+    }
+    .modal--wide { width: 720px; }
+    .modal .layer img { image-rendering: pixelated; }
+    .modal .layer--fg {
+      flex-direction: column; padding: 38px 42px 42px;
+      align-items: stretch;
+    }
+    .modal__title {
+      font-family: 'dogicabold', monospace; font-size: 13px; color: #ffcd75;
+      text-align: center; margin-bottom: 16px;
+    }
+    .modal__close {
+      position: absolute; top: 14px; right: 20px; z-index: 2;
+      background: none; border: none; cursor: pointer;
+      font-size: 20px; color: #f4f4f4; font-family: 'dogicabold', monospace;
+    }
+    .modal__close:hover { color: #ffcd75; }
+    .modal__body {
+      font-family: 'VT323', monospace; font-size: 17px; color: #c0cbdc;
+      line-height: 1.5;
+    }
+
+    /* ── build modal grid ── */
+    .build-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+      margin-top: 8px;
+    }
+    .build-card {
+      background: rgba(0,0,0,.3); border: 2px solid rgba(255,255,255,.08);
+      border-radius: 6px; padding: 14px 10px; text-align: center;
+      cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .build-card:hover { border-color: #ffcd75; background: rgba(255,205,117,.08); }
+    .build-card__name { font-family: 'dogica', monospace; font-size: 9px; color: #f4f4f4; margin-bottom: 6px; }
+    .build-card__cost { font-family: 'VT323', monospace; font-size: 16px; color: #ffcd75; }
+
+    /* ── citizens modal list ── */
+    .citizen-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; max-height: 280px; overflow-y: auto; }
+    .citizen-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(0,0,0,.25); border-radius: 6px; padding: 10px 14px;
+    }
+    .citizen-row__name { font-family: 'dogica', monospace; font-size: 9px; color: #f4f4f4; }
+    .citizen-row__job { font-family: 'VT323', monospace; font-size: 16px; color: #8b9bb4; }
+    .citizen-row__btn {
+      background: none; border: none; cursor: pointer;
+    }
+    .citizen-row__btn img { width: 22px; height: 22px; image-rendering: pixelated; }
+
+    /* ── statistics modal ── */
+    .stat-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin-top: 8px;
+    }
+    .stat-item { display: flex; justify-content: space-between; align-items: baseline; }
+    .stat-item__label { font-family: 'VT323', monospace; font-size: 17px; color: #8b9bb4; }
+    .stat-item__val { font-family: 'dogicabold', monospace; font-size: 10px; color: #ffcd75; }
+    .stat-scroll-hint {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      margin-top: 14px;
+    }
+    .stat-scroll-hint img { width: 14px; height: 14px; image-rendering: pixelated; transform: rotate(90deg); }
+    .stat-scroll-hint span { font-family: 'VT323', monospace; font-size: 15px; color: #8b9bb4; }
+
+    /* ── loading modal ── */
+    .loading-content {
+      display: flex; flex-direction: column; align-items: center; gap: 16px;
+      padding: 20px 0;
+    }
+    .loading-content img { width: 64px; height: 64px; image-rendering: pixelated; }
+    .loading-content span { font-family: 'VT323', monospace; font-size: 20px; color: #c0cbdc; }
+
+    /* ── demolish confirm ── */
+    .demolish-confirm { text-align: center; }
+    .demolish-confirm img { width: 40px; height: 40px; image-rendering: pixelated; margin: 10px 0; }
+    .demolish-actions { display: flex; gap: 14px; justify-content: center; margin-top: 16px; }
+    .demolish-actions button {
+      font-family: 'dogica', monospace; font-size: 10px;
+      padding: 10px 22px; border: 2px solid rgba(255,255,255,.15);
+      border-radius: 6px; cursor: pointer; transition: .15s;
+    }
+    .btn-danger { background: rgba(200,50,50,.3); color: #ff6b6b; }
+    .btn-danger:hover { background: rgba(200,50,50,.5); border-color: #ff6b6b; }
+    .btn-cancel { background: rgba(255,255,255,.06); color: #c0cbdc; }
+    .btn-cancel:hover { background: rgba(255,255,255,.12); border-color: #c0cbdc; }
+
+    /* ───── animations ───── */
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    .float { animation: float 3s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .5; } }
+    .pulse { animation: pulse 2s ease-in-out infinite; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .slide-up { animation: slideUp .4s ease-out; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════ -->
+<!--            LOGIN  SCREEN               -->
+<!-- ═══════════════════════════════════════ -->
+<div id="screen-login" class="screen auth-screen active">
+  <h1>POKEMON CITY</h1>
+  <p class="subtitle">Build your dream city!</p>
+  <form class="auth-form" onsubmit="return handleLogin(event)">
+    <div class="auth-input-wrap">
+      <img src="assets/ui/input.png" alt="" class="pixel" />
+      <input type="text" placeholder="Username" id="login-user" autocomplete="off" />
+    </div>
+    <div class="auth-input-wrap">
+      <img src="assets/ui/input.png" alt="" class="pixel" />
+      <input type="password" placeholder="Password" id="login-pass" />
+    </div>
+    <button type="submit" class="auth-btn">
+      <img src="assets/ui/link_pointer.png" alt="" class="arrow left pixel" />
+      <span>LOGIN</span>
+      <img src="assets/ui/link_pointer.png" alt="" class="arrow right pixel" />
+    </button>
+  </form>
+  <p class="auth-toggle">
+    Don't have an account? <a onclick="showScreen('screen-register')">Register</a>
+  </p>
+</div>
+
+<!-- ═══════════════════════════════════════ -->
+<!--          REGISTER  SCREEN              -->
+<!-- ═══════════════════════════════════════ -->
+<div id="screen-register" class="screen auth-screen">
+  <h1>POKEMON CITY</h1>
+  <p class="subtitle">Create your trainer account</p>
+  <form class="auth-form" onsubmit="return handleRegister(event)">
+    <div class="auth-input-wrap">
+      <img src="assets/ui/input.png" alt="" class="pixel" />
+      <input type="text" placeholder="Username" autocomplete="off" />
+    </div>
+    <div class="auth-input-wrap">
+      <img src="assets/ui/input.png" alt="" class="pixel" />
+      <input type="text" placeholder="City Name" autocomplete="off" />
+    </div>
+    <div class="auth-input-wrap">
+      <img src="assets/ui/input.png" alt="" class="pixel" />
+      <input type="password" placeholder="Password" />
+    </div>
+    <div class="auth-input-wrap">
+      <img src="assets/ui/input.png" alt="" class="pixel" />
+      <input type="password" placeholder="Confirm Password" />
+    </div>
+    <button type="submit" class="auth-btn">
+      <img src="assets/ui/link_pointer.png" alt="" class="arrow left pixel" />
+      <span>REGISTER</span>
+      <img src="assets/ui/link_pointer.png" alt="" class="arrow right pixel" />
+    </button>
+  </form>
+  <p class="auth-toggle">
+    Already have an account? <a onclick="showScreen('screen-login')">Login</a>
+  </p>
+</div>
+
+<!-- ═══════════════════════════════════════ -->
+<!--           GAME  SCREEN                 -->
+<!-- ═══════════════════════════════════════ -->
+<div id="screen-game" class="screen">
+  <div class="game-screen">
+    <div class="game-world"></div>
+
+    <!-- ── HUD top ── -->
+    <div class="hud-top">
+      <!-- user info (top-left) -->
+      <div class="user-info slide-up">
+        <div class="layer"><img src="assets/ui/user.png" alt="" /></div>
+        <div class="layer layer--fg">
+          <div class="user-info__name" id="hud-username">Trainer</div>
+          <div class="user-info__level">Level 12</div>
+        </div>
+      </div>
+
+      <!-- city name (top-center) -->
+      <div class="city-name slide-up">
+        <div class="layer"><img src="assets/ui/city_name_box.png" alt="" /></div>
+        <div class="layer layer--fg" id="hud-city">Pallet Town</div>
+      </div>
+
+      <!-- value boxes (top-right) -->
+      <div class="value-boxes slide-up">
+        <div class="value-box">
+          <div class="layer"><img src="assets/ui/databox.png" alt="" /></div>
+          <div class="layer layer--fg">
+            <span class="value-box__icon">$</span>
+            <span class="value-box__val" id="hud-money">12,500</span>
+          </div>
+        </div>
+        <div class="value-box">
+          <div class="layer"><img src="assets/ui/databox.png" alt="" /></div>
+          <div class="layer layer--fg">
+            <span class="value-box__icon">&#x1f464;</span>
+            <span class="value-box__val" id="hud-citizens">24</span>
+          </div>
+        </div>
+        <div class="value-box">
+          <div class="layer"><img src="assets/ui/databox.png" alt="" /></div>
+          <div class="layer layer--fg">
+            <span class="value-box__icon">&#x2605;</span>
+            <span class="value-box__val" id="hud-satisfaction">87%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── text balloons (in-world) ── -->
+    <div class="world-balloons">
+      <div class="text-balloon float" style="left:22%;top:35%;">
+        <div class="layer"><img src="assets/ui/text_balloon.png" alt="" /></div>
+        <div class="layer layer--fg">
+          <span class="label">Rent</span>
+          <span class="amount">$120 / hr</span>
+        </div>
+      </div>
+      <div class="text-balloon float" style="left:55%;top:50%;animation-delay:.6s;">
+        <div class="layer"><img src="assets/ui/text_balloon.png" alt="" /></div>
+        <div class="layer layer--fg">
+          <span class="label">Profit</span>
+          <span class="amount">$340 / hr</span>
+        </div>
+      </div>
+      <div class="text-balloon float" style="left:38%;top:65%;animation-delay:1.2s;">
+        <div class="layer"><img src="assets/ui/text_balloon.png" alt="" /></div>
+        <div class="layer layer--fg">
+          <span class="label">Rent</span>
+          <span class="amount">$85 / hr</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── progress bars (bottom-left) ── -->
+    <div class="progress-bars-demo">
+      <div>
+        <div class="progress-label">XP Progress</div>
+        <div class="progress-bar">
+          <div class="progress-bar__frame">
+            <img src="assets/ui/progressbar_left.png" alt="" class="progress-bar__frame-left" />
+            <img src="assets/ui/progressbar_center.png" alt="" class="progress-bar__frame-center" />
+            <img src="assets/ui/progressbar_right.png" alt="" class="progress-bar__frame-right" />
+          </div>
+          <div class="progress-bar__fill-wrap">
+            <div class="progress-bar__fill" style="width:72%;">
+              <img src="assets/ui/progressbar_progress_fill.png" alt="" class="progress-bar__fill-body" />
+              <img src="assets/ui/progressbar_progress_end.png" alt="" class="progress-bar__fill-end" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="progress-label">Build Timer</div>
+        <div class="progress-bar">
+          <div class="progress-bar__frame">
+            <img src="assets/ui/progressbar_left.png" alt="" class="progress-bar__frame-left" />
+            <img src="assets/ui/progressbar_center.png" alt="" class="progress-bar__frame-center" />
+            <img src="assets/ui/progressbar_right.png" alt="" class="progress-bar__frame-right" />
+          </div>
+          <div class="progress-bar__fill-wrap">
+            <div class="progress-bar__fill" id="build-progress" style="width:0%;">
+              <img src="assets/ui/progressbar_progress_fill.png" alt="" class="progress-bar__fill-body" />
+              <img src="assets/ui/progressbar_progress_end.png" alt="" class="progress-bar__fill-end" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── action buttons (right side) ── -->
+    <div class="actions">
+      <div class="action-btn" onclick="toggleAction(this)" title="Move">
+        <img src="assets/ui/move.png" alt="Move" />
+      </div>
+      <div class="action-btn" onclick="toggleAction(this)" title="Demolish">
+        <img src="assets/ui/demolish.png" alt="Demolish" />
+      </div>
+    </div>
+
+    <!-- ── toolbar (bottom) ── -->
+    <div class="toolbar-wrap">
+      <div class="toolbar">
+        <div class="layer"><img src="assets/ui/toolbar.png" alt="" /></div>
+        <div class="layer layer--fg">
+          <button class="toolbar-btn" onclick="openModal('modal-build')">
+            <img src="assets/ui/move.png" alt="" /><span>Build</span>
+          </button>
+          <button class="toolbar-btn" onclick="openModal('modal-citizens')">
+            <img src="assets/ui/link_pointer.png" alt="" /><span>Citizens</span>
+          </button>
+          <button class="toolbar-btn" onclick="openModal('modal-stats')">
+            <img src="assets/ui/link_pointer.png" alt="" /><span>Stats</span>
+          </button>
+          <button class="toolbar-btn" onclick="openModal('modal-demolish')">
+            <img src="assets/ui/demolish.png" alt="" /><span>Demolish</span>
+          </button>
+          <button class="toolbar-btn" onclick="openModal('modal-loading')">
+            <img src="assets/ui/link_pointer.png" alt="" /><span>Loading</span>
+          </button>
+          <button class="toolbar-btn" onclick="showScreen('screen-login')">
+            <img src="assets/ui/link_pointer.png" alt="" /><span>Logout</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ -->
+<!--              MODALS                    -->
+<!-- ═══════════════════════════════════════ -->
+
+<!-- Build Modal -->
+<div class="modal-overlay" id="modal-build">
+  <div class="modal modal--wide slide-up">
+    <div class="layer"><img src="assets/ui/modal.png" alt="" /></div>
+    <div class="layer layer--fg">
+      <button class="modal__close" onclick="closeModal('modal-build')">&times;</button>
+      <div class="modal__title">BUILD</div>
+      <div class="modal__body">
+        <div class="build-grid">
+          <div class="build-card" onclick="closeModal('modal-build');startBuild()">
+            <div class="build-card__name">Small House</div>
+            <div class="build-card__cost">$500</div>
+          </div>
+          <div class="build-card">
+            <div class="build-card__name">Large House</div>
+            <div class="build-card__cost">$1,200</div>
+          </div>
+          <div class="build-card">
+            <div class="build-card__name">Poke Mart</div>
+            <div class="build-card__cost">$2,000</div>
+          </div>
+          <div class="build-card">
+            <div class="build-card__name">Poke Center</div>
+            <div class="build-card__cost">$3,500</div>
+          </div>
+          <div class="build-card">
+            <div class="build-card__name">Pokemon Gym</div>
+            <div class="build-card__cost">$8,000</div>
+          </div>
+          <div class="build-card">
+            <div class="build-card__name">Decoration</div>
+            <div class="build-card__cost">$300</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Citizens Modal -->
+<div class="modal-overlay" id="modal-citizens">
+  <div class="modal modal--wide slide-up">
+    <div class="layer"><img src="assets/ui/modal.png" alt="" /></div>
+    <div class="layer layer--fg">
+      <button class="modal__close" onclick="closeModal('modal-citizens')">&times;</button>
+      <div class="modal__title">CITIZENS</div>
+      <div class="modal__body">
+        <div class="citizen-list">
+          <div class="citizen-row">
+            <span class="citizen-row__name">Ash Ketchum</span>
+            <span class="citizen-row__job">Poke Mart Clerk</span>
+            <button class="citizen-row__btn" title="Unassign"><img src="assets/ui/demolish.png" alt="unassign" /></button>
+          </div>
+          <div class="citizen-row">
+            <span class="citizen-row__name">Misty</span>
+            <span class="citizen-row__job">Gym Leader</span>
+            <button class="citizen-row__btn" title="Unassign"><img src="assets/ui/demolish.png" alt="unassign" /></button>
+          </div>
+          <div class="citizen-row">
+            <span class="citizen-row__name">Brock</span>
+            <span class="citizen-row__job">Chef</span>
+            <button class="citizen-row__btn" title="Unassign"><img src="assets/ui/demolish.png" alt="unassign" /></button>
+          </div>
+          <div class="citizen-row">
+            <span class="citizen-row__name">Nurse Joy</span>
+            <span class="citizen-row__job">Poke Center</span>
+            <button class="citizen-row__btn" title="Unassign"><img src="assets/ui/demolish.png" alt="unassign" /></button>
+          </div>
+          <div class="citizen-row">
+            <span class="citizen-row__name">Officer Jenny</span>
+            <span class="citizen-row__job">Unassigned</span>
+            <button class="citizen-row__btn" title="Unassign"><img src="assets/ui/demolish.png" alt="unassign" /></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Statistics Modal -->
+<div class="modal-overlay" id="modal-stats">
+  <div class="modal slide-up">
+    <div class="layer"><img src="assets/ui/statistics.png" alt="" /></div>
+    <div class="layer layer--fg">
+      <button class="modal__close" onclick="closeModal('modal-stats')">&times;</button>
+      <div class="modal__title">STATISTICS</div>
+      <div class="modal__body">
+        <div class="stat-grid">
+          <div class="stat-item"><span class="stat-item__label">Buildings</span><span class="stat-item__val">18</span></div>
+          <div class="stat-item"><span class="stat-item__label">Citizens</span><span class="stat-item__val">24</span></div>
+          <div class="stat-item"><span class="stat-item__label">Income/hr</span><span class="stat-item__val">$2,450</span></div>
+          <div class="stat-item"><span class="stat-item__label">Expenses/hr</span><span class="stat-item__val">$890</span></div>
+          <div class="stat-item"><span class="stat-item__label">Satisfaction</span><span class="stat-item__val">87%</span></div>
+          <div class="stat-item"><span class="stat-item__label">Roads Built</span><span class="stat-item__val">42</span></div>
+          <div class="stat-item"><span class="stat-item__label">Houses</span><span class="stat-item__val">8</span></div>
+          <div class="stat-item"><span class="stat-item__label">Companies</span><span class="stat-item__val">6</span></div>
+        </div>
+        <div class="stat-scroll-hint">
+          <img src="assets/ui/link_pointer.png" alt="" />
+          <span>scroll for more</span>
+          <img src="assets/ui/link_pointer.png" alt="" style="transform:rotate(-90deg);" />
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Demolish Confirm Modal -->
+<div class="modal-overlay" id="modal-demolish">
+  <div class="modal slide-up">
+    <div class="layer"><img src="assets/ui/modal.png" alt="" /></div>
+    <div class="layer layer--fg">
+      <button class="modal__close" onclick="closeModal('modal-demolish')">&times;</button>
+      <div class="modal__title">DEMOLISH</div>
+      <div class="modal__body demolish-confirm">
+        <img src="assets/ui/demolish.png" alt="" />
+        <p>Are you sure you want to demolish <strong style="color:#ffcd75;">Small House</strong>?</p>
+        <p style="font-size:14px;margin-top:4px;color:#8b9bb4;">This action cannot be undone.</p>
+        <div class="demolish-actions">
+          <button class="btn-danger" onclick="closeModal('modal-demolish')">Demolish</button>
+          <button class="btn-cancel" onclick="closeModal('modal-demolish')">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Loading Modal -->
+<div class="modal-overlay" id="modal-loading">
+  <div class="modal slide-up">
+    <div class="layer"><img src="assets/ui/modal.png" alt="" /></div>
+    <div class="layer layer--fg">
+      <div class="modal__title">LOADING</div>
+      <div class="modal__body">
+        <div class="loading-content">
+          <img src="assets/gif/loading.gif" alt="Loading..." />
+          <span class="pulse">Loading city data...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ── screen switching ── */
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    closeAllModals();
+  }
+
+  /* ── auth handlers ── */
+  function handleLogin(e) {
+    e.preventDefault();
+    const name = document.getElementById('login-user').value || 'Trainer';
+    document.getElementById('hud-username').textContent = name;
+    showScreen('screen-game');
+    animateBuildProgress();
+    return false;
+  }
+  function handleRegister(e) {
+    e.preventDefault();
+    showScreen('screen-login');
+    return false;
+  }
+
+  /* ── modals ── */
+  function openModal(id) {
+    document.getElementById(id).classList.add('active');
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('active');
+  }
+  function closeAllModals() {
+    document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+  }
+  // close modal on overlay click
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay) overlay.classList.remove('active');
+    });
+  });
+
+  /* ── action button toggle ── */
+  function toggleAction(btn) {
+    btn.classList.toggle('active');
+  }
+
+  /* ── animated build progress bar ── */
+  function animateBuildProgress() {
+    const bar = document.getElementById('build-progress');
+    let pct = 0;
+    const iv = setInterval(() => {
+      pct += 1;
+      bar.style.width = pct + '%';
+      if (pct >= 100) { clearInterval(iv); setTimeout(() => { pct = 0; bar.style.width = '0%'; animateBuildProgress(); }, 1500); }
+    }, 60);
+  }
+
+  /* ── build trigger ── */
+  function startBuild() {
+    const bar = document.getElementById('build-progress');
+    bar.style.width = '0%';
+  }
+
+  /* ── live money counter ── */
+  let money = 12500;
+  setInterval(() => {
+    money += Math.floor(Math.random() * 20) + 5;
+    const el = document.getElementById('hud-money');
+    if (el) el.textContent = '$' + money.toLocaleString();
+  }, 2000);
+</script>
+</body>
+</html>
